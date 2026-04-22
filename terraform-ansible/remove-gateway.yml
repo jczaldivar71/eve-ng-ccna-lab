@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# Remove Default Gateway — Custom Routing Setup
+# =============================================================================
+# Removes the default gateway from lab VMs that should only use
+# internal routing through the CCNA lab topology.
+#
+# Usage: ansible-playbook -i hosts remove-gateway.yml
+# =============================================================================
+
+- name: Remove Default Gateway from Lab VMs
+  hosts: lab_vms
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Remove default gateway
+      command: ip route del default
+      ignore_errors: yes
+      register: route_result
+
+    - name: Display routing table
+      command: ip route show
+      register: route_table
+
+    - name: Show result
+      debug:
+        msg: "{{ route_table.stdout_lines }}"

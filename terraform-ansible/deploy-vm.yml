@@ -1,0 +1,174 @@
+---
+# =============================================================================
+# Deploy Lab VMs on Proxmox VE
+# =============================================================================
+# Creates and configures virtual machines for the CCNA lab environment.
+# Imports qcow2 images and sets up networking.
+#
+# Usage: ansible-playbook -i hosts deploy-vm.yml
+# =============================================================================
+
+- name: Deploy CCNA Lab VMs on Proxmox
+  hosts: proxmox
+  become: true
+  gather_facts: true
+
+  vars:
+    lab_vms:
+      - name: "Router1"
+        vmid: 100
+        cores: 1
+        memory: 512
+        image: "vios-adventerprisek9-m.spa.159-3.m2.qcow2"
+        description: "Core/Gateway Router"
+        net_bridges:
+          - vmbr0
+          - vmbr1
+          - vmbr2
+
+      - name: "Router2"
+        vmid: 101
+        cores: 1
+        memory: 512
+        image: "vios-adventerprisek9-m.spa.159-3.m2.qcow2"
+        description: "Distribution Router (Left)"
+        net_bridges:
+          - vmbr1
+          - vmbr3
+
+      - name: "Router3"
+        vmid: 102
+        cores: 1
+        memory: 512
+        image: "vios-adventerprisek9-m.spa.159-3.m2.qcow2"
+        description: "Distribution Router (Right)"
+        net_bridges:
+          - vmbr2
+          - vmbr4
+
+      - name: "Switch1"
+        vmid: 103
+        cores: 1
+        memory: 512
+        image: "vios-adventerprisek9-m.spa.159-3.m2.qcow2"
+        description: "Access Switch (Left)"
+        net_bridges:
+          - vmbr3
+          - vmbr5
+
+      - name: "Switch2"
+        vmid: 104
+        cores: 1
+        memory: 512
+        image: "vios-adventerprisek9-m.spa.159-3.m2.qcow2"
+        description: "Access Switch (Right)"
+        net_bridges:
+          - vmbr4
+          - vmbr6
+
+      - name: "VPC1"
+        vmid: 105
+        cores: 1
+        memory: 256
+        image: "virtio.qcow2"
+        description: "Virtual PC 1"
+        net_bridges:
+          - vmbr5
+
+      - name: "VPC2"
+        vmid: 106
+        cores: 1
+        memory: 256
+        image: "virtio.qcow2"
+        description: "Virtual PC 2"
+        net_bridges:
+          - vmbr6
+
+  tasks:
+    - name: Ensure image directory exists
+      file:
+        path: "{{ image_storage_path | default('/var/lib/vz/images') }}"
+        state: directory
+        mode: '0755'
+
+    - name: Check if qcow2 images exist
+      stat:
+        path: "{{ image_storage_path | default('/var/lib/vz/images') }}/{{ item.image }}"
+      register: image_check
+      loop: "{{ lab_vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Create VMs
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_password: "{{ proxmox_api_password }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ item.vmid }}"
+        name: "{{ item.name }}"
+        description: "{{ item.description }} - CCNA Lab"
+        cores: "{{ item.cores }}"
+        memory: "{{ item.memory }}"
+        ostype: "l26"
+        scsihw: "virtio-scsi-single"
+        boot: "order=scsi0"
+        agent: "enabled=0"
+        state: present
+      loop: "{{ lab_vms }}"
+      loop_control:
+        label: "{{ item.name }} (VMID: {{ item.vmid }})"
+
+    - name: Import disk images
+      command: >
+        qm importdisk {{ item.vmid }}
+        {{ image_storage_path | default('/var/lib/vz/images') }}/{{ item.image }}
+        {{ storage_pool | default('local-lvm') }}
+      loop: "{{ lab_vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: import_result
+      changed_when: "'Successfully imported' in import_result.stdout"
+      failed_when: import_result.rc != 0
+
+    - name: Attach imported disks
+      command: >
+        qm set {{ item.vmid }} --scsi0
+        {{ storage_pool | default('local-lvm') }}:vm-{{ item.vmid }}-disk-0
+      loop: "{{ lab_vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Configure network interfaces
+      command: >
+        qm set {{ item.0.vmid }}
+        --net{{ idx }} virtio,bridge={{ item.1 }}
+      loop: "{{ lab_vms | subelements('net_bridges') }}"
+      loop_control:
+        label: "{{ item.0.name }} - {{ item.1 }}"
+        index_var: idx
+
+    - name: Start all VMs
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_password: "{{ proxmox_api_password }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ item.vmid }}"
+        state: started
+      loop: "{{ lab_vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Display lab summary
+      debug:
+        msg: |
+          ========================================
+          CCNA Lab Deployed Successfully!
+          ========================================
+          {% for vm in lab_vms %}
+          {{ vm.name }} (VMID: {{ vm.vmid }}) - {{ vm.description }}
+          {% endfor %}
+          ========================================
+          Access Proxmox: https://{{ proxmox_api_host }}:8006
+          ========================================

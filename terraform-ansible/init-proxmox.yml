@@ -1,0 +1,101 @@
+---
+# =============================================================================
+# Initialize Proxmox Host for CCNA Lab
+# =============================================================================
+# Prepares the Proxmox VE host with required packages, storage, and networking.
+#
+# Usage: ansible-playbook -i hosts init-proxmox.yml
+# =============================================================================
+
+- name: Initialize Proxmox Host
+  hosts: proxmox
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install required packages
+      apt:
+        name:
+          - qemu-guest-agent
+          - libguestfs-tools
+          - wget
+          - curl
+          - vim
+        state: present
+
+    - name: Create image storage directory
+      file:
+        path: "{{ image_storage_path | default('/var/lib/vz/images') }}"
+        state: directory
+        mode: '0755'
+        owner: root
+        group: root
+
+    - name: Create lab network bridges
+      blockinfile:
+        path: /etc/network/interfaces
+        marker: "# {mark} CCNA LAB BRIDGES"
+        block: |
+          # Internal lab bridges (no physical interface)
+          auto vmbr1
+          iface vmbr1 inet manual
+              bridge-ports none
+              bridge-stp off
+              bridge-fd 0
+              description "Router1-Router2 Link"
+
+          auto vmbr2
+          iface vmbr2 inet manual
+              bridge-ports none
+              bridge-stp off
+              bridge-fd 0
+              description "Router1-Router3 Link"
+
+          auto vmbr3
+          iface vmbr3 inet manual
+              bridge-ports none
+              bridge-stp off
+              bridge-fd 0
+              description "Router2-Switch1 Link"
+
+          auto vmbr4
+          iface vmbr4 inet manual
+              bridge-ports none
+              bridge-stp off
+              bridge-fd 0
+              description "Router3-Switch2 Link"
+
+          auto vmbr5
+          iface vmbr5 inet manual
+              bridge-ports none
+              bridge-stp off
+              bridge-fd 0
+              description "Switch1-VPC1 Link"
+
+          auto vmbr6
+          iface vmbr6 inet manual
+              bridge-ports none
+              bridge-stp off
+              bridge-fd 0
+              description "Switch2-VPC2 Link"
+      notify: reload networking
+
+    - name: Display initialization summary
+      debug:
+        msg: |
+          Proxmox host initialized successfully!
+          - Packages installed
+          - Image directory created: {{ image_storage_path | default('/var/lib/vz/images') }}
+          - Network bridges configured: vmbr1-vmbr6
+          
+          Next step: Upload qcow2 images and run deploy-vm.yml
+
+  handlers:
+    - name: reload networking
+      command: ifreload -a
+      ignore_errors: yes

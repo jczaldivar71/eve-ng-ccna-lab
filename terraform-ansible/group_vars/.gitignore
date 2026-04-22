@@ -1,0 +1,5 @@
+# Ignore actual variable files (contain credentials)
+all.yml
+vault.yml
+*.vault
+!all.yml.sample

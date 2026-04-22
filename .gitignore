@@ -1,0 +1,43 @@
+# qcow2 images (too large for git)
+*.qcow2
+*.vmdk
+*.vdi
+*.img
+*.iso
+
+# Archives
+*.tar.gz
+*.zip
+*.rar
+*.7z
+
+# Credentials and secrets
+*.vault
+*.vault.yml
+group_vars/all.yml
+*.pem
+*.key
+id_rsa*
+
+# Terraform state
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.env

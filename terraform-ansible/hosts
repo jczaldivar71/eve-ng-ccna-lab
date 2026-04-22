@@ -1,0 +1,20 @@
+# =============================================================================
+# Ansible Inventory — CCNA Lab Infrastructure
+# =============================================================================
+# Update IP addresses and credentials for your environment.
+# =============================================================================
+
+[proxmox]
+pve ansible_host=10.10.20.XXX ansible_user=root
+
+[eveng]
+eve-ng ansible_host=10.10.20.204 ansible_user=root
+
+[lab_vms]
+# Populated after VM deployment
+# router1 ansible_host=10.10.20.XXX
+# router2 ansible_host=10.10.20.XXX
+# router3 ansible_host=10.10.20.XXX
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
