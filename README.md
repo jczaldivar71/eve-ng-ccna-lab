@@ -253,6 +253,12 @@ See [`configs/eve-ng-api-examples.md`](configs/eve-ng-api-examples.md) for more 
 
 This project includes Terraform and Ansible configurations for deploying EVE-NG as a VM on Proxmox VE.
 
+### AI Homelab Network Diagram
+
+![Jonathan's AI Homelab Network Diagram](images/ChatGPT%20Image%20Apr%2023,%202026,%2008_56_37%20AM%20(1).png)
+
+*Jonathan's AI Homelab - Network Diagram showing Proxmox host with Ubuntu Ollama GPU VM, NVIDIA RTX 3060, NAS shared storage, and LAN network connectivity.*
+
 ### Infrastructure Files
 
 | File | Description |
